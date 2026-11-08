@@ -29,7 +29,7 @@ Setup saves:
 
 Local control needs the `device_id`, the `local_key`, the IP and the **protocol version**. The `local_key` only comes from the Tuya cloud, so you need a developer account once:
 
-1. Create an account at [iot.tuya.com](https://iot.tuya.com) › *Cloud › Development › Create Cloud Project*. Choose the data center of your Smart Life account (in Brazil it is usually *Western America*, region `us`).
+1. Create an account at [platform.tuya.com](https://platform.tuya.com) (formerly iot.tuya.com) › *Cloud › Development › Create Cloud Project*. Choose the data center of your Smart Life account (in Brazil it is usually *Western America*, region `us`).
 2. In *Devices › Link App Account*, scan the QR code with the Smart Life app.
 3. Write down the project's **Access ID** and **Access Secret**.
 

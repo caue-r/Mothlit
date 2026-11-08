@@ -42,7 +42,7 @@ def _setup_lamp() -> None:
     print(
         "\nLocal control needs: device_id, local_key, IP and protocol version.\n"
         "  1) Automatic: enter the Access ID/Secret of your Tuya IoT Platform project\n"
-        "     (iot.tuya.com > Cloud > your project). The data is fetched from the cloud once\n"
+        "     (platform.tuya.com > Cloud > your project). The data is fetched from the cloud once\n"
         "     and the IP/version is looked up on the local network. The Access Secret is NOT saved.\n"
         "  2) Manual: run `python -m tinytuya wizard` (creates devices.json with id and key)\n"
         "     and `python -m tinytuya scan` (shows IP and version), and type the values here."
