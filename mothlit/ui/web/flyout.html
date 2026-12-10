@@ -34,7 +34,7 @@
 
   <section class="fly-section off" id="fly-ac">
     <div class="fly-row">
-      <span class="fly-icon" data-icon="snowflake"></span>
+      <span class="fly-icon" id="fly-ac-icon" data-icon="snowflake"></span>
       <div class="fly-texts">
         <strong id="fly-ac-name">Air conditioner</strong>
         <small class="state-text" id="fly-ac-state">Connecting…</small>
@@ -42,11 +42,13 @@
       <button class="power" id="fly-ac-power" title="Turn on/off" data-icon="power"></button>
       <button class="fly-open" data-tab="climate" title="Open on the Climate tab" data-icon="right"></button>
     </div>
-    <div class="fly-control fly-temp">
+    <div class="fly-control fly-modes" id="fly-modes" role="radiogroup" aria-label="Mode"></div>
+    <div class="fly-control fly-temp" id="fly-temp">
       <button class="icon-button" id="fly-minus" title="Decrease" data-icon="minus"></button>
       <div class="fly-target"><span id="fly-target">–</span><small>°C</small></div>
       <button class="icon-button" id="fly-plus" title="Increase" data-icon="plus"></button>
     </div>
+    <p class="fly-control fly-fan-only" id="fly-fan-only">Fan mode only moves air: no temperature to set.</p>
   </section>
 
 </div>

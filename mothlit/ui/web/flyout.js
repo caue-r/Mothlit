@@ -104,15 +104,44 @@ function showTarget(value) {
   animate("fly-target", from, value, 360, v => { el.textContent = fmt(Math.round(v / step) * step); });
 }
 
+const modeName = m => MODE_NAMES[m] || m || "–";
+
 function applyAc(d) {
   $("#fly-ac-name").textContent = d.name || "Air conditioner";
+  const mode = d.mode ? ` · ${modeName(d.mode)}` : "";
   const room = d.room != null ? ` · ${fmt(d.room)} °C in the room` : "";
-  setStateText("ac", (d.on ? "On" : "Off") + room);
+  setStateText("ac", (d.on ? "On" + mode : "Off") + room);
   $("#fly-ac").classList.toggle("off", !d.on);
   $("#fly-ac-power").classList.toggle("on", d.on);
+  applyMode(d.modes || [], d.mode);
   step = d.range[2] || 1;
   range = [d.range[0], d.range[1]];
   if (d.target != null) showTarget(d.target);
+}
+
+// One button per mode the unit offers; the current one stays lit (it is also the mode indicator).
+function applyMode(modes, current) {
+  const box = $("#fly-modes");
+  const key = modes.join(",");
+  if (box.dataset.modes !== key) {
+    box.dataset.modes = key;
+    box.classList.toggle("compact", modes.length > 5);
+    box.innerHTML = modes.map(m =>
+      `<button class="fly-mode" role="radio" data-mode="${m}" title="${modeName(m)}">` +
+      `${svg(MODE_ICON[m] || "snowflake")}<span>${modeName(m)}</span></button>`).join("");
+  }
+  for (const b of $$(".fly-mode", box)) {
+    const active = b.dataset.mode === current;
+    b.classList.toggle("current", active);
+    b.setAttribute("aria-checked", String(active));
+  }
+  const icon = $("#fly-ac-icon");
+  const iconName = MODE_ICON[current] || "snowflake";
+  if (icon.dataset.icon !== iconName) { icon.dataset.icon = iconName; icon.innerHTML = svg(iconName); }
+  // Fan mode: the temperature makes no sense, so the +/- controls give way to a note.
+  const fanOnly = FAN_ONLY_MODES.has(current);
+  $("#fly-temp").hidden = fanOnly;
+  $("#fly-fan-only").hidden = !fanOnly;
 }
 
 let sendTarget;
@@ -124,6 +153,13 @@ function initAc() {
     applyAc(state.ac);
     setStateText("ac", on ? "Turning on…" : "Turning off…");
     command("ac", "ac_power", [on]);
+  });
+  $("#fly-modes").addEventListener("click", e => {
+    const b = e.target.closest(".fly-mode");
+    if (!b || !state.ac || b.dataset.mode === state.ac.mode) return;
+    state.ac.mode = b.dataset.mode;
+    applyAc(state.ac);
+    command("ac", "ac_mode", [b.dataset.mode]);
   });
   for (const [id, direction] of [["#fly-minus", -1], ["#fly-plus", +1]]) {
     $(id).addEventListener("click", () => {

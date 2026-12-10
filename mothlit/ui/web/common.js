@@ -28,6 +28,11 @@ const ICONS = {
     [0, 120, 240].map(a => `<path transform="rotate(${a} 12 12)" d="M12 10.4c-.4-3.4.6-6.4 3-6.4 2.6 0 2.8 3.6-1.6 6.8"/>`).join(""),
 };
 
+// Air conditioner modes: display name and icon (full window and quick panel).
+const MODE_NAMES = { auto: "Auto", cool: "Cool", dry: "Dry", wind: "Fan", fan: "Fan", heat: "Heat" };
+const MODE_ICON = { auto: "auto", cool: "snowflake", dry: "drop", wind: "wind", fan: "wind", heat: "sun" };
+const FAN_ONLY_MODES = new Set(["wind", "fan"]);  // only blows air: there is no temperature to set
+
 function svg(name) {
   return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ""}</svg>`;
 }

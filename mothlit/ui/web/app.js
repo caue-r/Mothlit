@@ -4,13 +4,12 @@
 // ---------------------------------------------------------------- display names
 
 const NAMES = {
-  mode: { auto: "Auto", cool: "Cool", dry: "Dry", wind: "Fan", fan: "Fan", heat: "Heat" },
+  mode: MODE_NAMES,
   fan: { auto: "Auto", low: "Low", medium: "Medium", high: "High", turbo: "Turbo" },
   optional: { off: "Off", sleep: "Sleep", quiet: "Quiet", speed: "Speed", windFree: "WindFree",
     windFreeSleep: "WindFree sleep", energySaving: "Eco", smart: "Smart", comfort: "Comfort" },
   oscillation: { fixed: "Fixed", vertical: "Vertical", horizontal: "Horizontal", all: "All", off: "Off", swing: "Swing" },
 };
-const MODE_ICON = { auto: "auto", cool: "snowflake", dry: "drop", wind: "wind", fan: "wind", heat: "sun" };
 const label = (field, value) => (NAMES[field] && NAMES[field][value]) || value || "–";
 
 // ---------------------------------------------------------------- state and sync

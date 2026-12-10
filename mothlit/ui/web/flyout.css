@@ -57,6 +57,32 @@ body.flyout { background: var(--bg); }
 .fly-target { display: flex; align-items: flex-start; gap: 3px; }
 .fly-target span { font-size: 26px; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
 .fly-target small { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+.fly-control[hidden] { display: none; }
+
+/* air conditioner mode: one segment per mode, the current one lit */
+.fly-modes { gap: 4px; margin-left: 2px; }
+.fly-mode {
+  flex: 1; min-width: 0; height: 30px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  font-size: 11px; color: var(--text-muted);
+  background: var(--tile); border: 1px solid var(--tile-border);
+  transition: color var(--fast), background var(--fast), border-color var(--fast), transform var(--fast) var(--ease);
+}
+.fly-mode .icon { width: 13px; height: 13px; flex: none; }
+.fly-mode span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fly-mode:hover { color: var(--text); background: var(--tile-hover); }
+.fly-mode:active { transform: scale(.95); }
+.fly-mode.current {
+  color: var(--display); border-color: color-mix(in srgb, var(--display) 45%, transparent);
+  background: color-mix(in srgb, var(--display) 12%, var(--tile));
+}
+.fly-modes.compact .fly-mode span { display: none; }  /* many modes: icons only (name in the tooltip) */
+
+/* fan mode: in place of the temperature, same height so the panel does not jump */
+.fly-fan-only {
+  height: 32px; margin-top: 8px; justify-content: center;
+  font-size: 11.5px; color: var(--text-muted); text-align: center;
+}
 
 /* off: controls dimmed (the power button stays clickable) */
 .fly-section .fly-control { transition: opacity var(--medium) var(--ease); }

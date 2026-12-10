@@ -16,7 +16,7 @@ import webview
 log = logging.getLogger(__name__)
 
 WEB = Path(__file__).resolve().parent / "web"
-WIDTH, HEIGHT = 340, 264
+WIDTH, HEIGHT = 340, 304
 MARGIN = 12  # distance from the taskbar and the screen edge
 # Clicking the tray icon with the panel open: the panel loses focus (and hides) an instant
 # before the click arrives. Without this time window, it would reopen right away.
