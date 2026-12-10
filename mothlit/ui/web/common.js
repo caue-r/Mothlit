@@ -19,7 +19,7 @@ const ICONS = {
   snowflake: '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/><path d="m9.5 4.5 2.5 2 2.5-2M9.5 19.5l2.5-2 2.5 2"/>',
   drop: '<path d="M12 3.5s5.5 6 5.5 10.2a5.5 5.5 0 0 1-11 0C6.5 9.5 12 3.5 12 3.5Z"/>',
   wind: '<path d="M3 9h10.5a2.5 2.5 0 1 0-2.5-2.5M3 15h14.5a2.5 2.5 0 1 1-2.5 2.5M3 12h7"/>',
-  auto: '<path d="m6 19 6-14 6 14M8.3 14h7.4"/>',
+  leaf: '<path d="M12 2.5c4.8 3.6 6.4 8.3 4.7 12.6A5 5 0 0 1 12 18.5a5 5 0 0 1-4.7-3.4C5.6 10.8 7.2 6.1 12 2.5Z"/><path d="M12 8v13.5"/>',
   swing: '<path d="M4 9h14l-3-3M20 15H6l3 3"/>',
   expand: '<path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/>',
   right: '<path d="m10 7 5 5-5 5"/>',
@@ -30,7 +30,7 @@ const ICONS = {
 
 // Air conditioner modes: display name and icon (full window and quick panel).
 const MODE_NAMES = { auto: "Auto", cool: "Cool", dry: "Dry", wind: "Fan", fan: "Fan", heat: "Heat" };
-const MODE_ICON = { auto: "auto", cool: "snowflake", dry: "drop", wind: "wind", fan: "wind", heat: "sun" };
+const MODE_ICON = { auto: "leaf", cool: "snowflake", dry: "drop", wind: "wind", fan: "wind", heat: "sun" };
 const FAN_ONLY_MODES = new Set(["wind", "fan"]);  // only blows air: there is no temperature to set
 
 function svg(name) {
