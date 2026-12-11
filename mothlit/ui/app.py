@@ -31,7 +31,7 @@ from ..devices import (
     create_smartthings_auth,
 )
 from ..devices.smartthings import AuthPAT, SmartThingsClient
-from . import brand
+from . import brand, webview2
 
 WEB = Path(__file__).resolve().parent / "web"
 WIDTH, HEIGHT = 420, 760
@@ -86,6 +86,7 @@ class Api:
         self._lamp, self._lamp_error = lamp, lamp_error
         self._ac, self._ac_error = ac, ac_error
         self._window = None
+        self._window_visible = False  # the full window is on screen (not in the tray)
         # last known on/off of each device (used by the tray menu)
         self._on: dict[str, bool | None] = {"ac": None, "light": None}
         self._quitting = False
@@ -203,7 +204,9 @@ class Api:
     def minimize(self):
         """Goes to the tray: disappears from the screen and the taskbar."""
         if self._window:
+            self._window_visible = False
             self._window.hide()
+            webview2.sleep(self._window)  # a page nobody sees uses no CPU and little RAM
 
     def close(self):
         """× button: goes to the tray or quits, depending on the preference."""
@@ -377,8 +380,11 @@ def run(in_tray: bool = False) -> None:
         resizable=False, frameless=True, easy_drag=False, background_color=BACKGROUND, hidden=in_tray,
     )
     api._window = window
+    api._window_visible = not in_tray
 
     def show() -> None:
+        webview2.wake(window)
+        api._window_visible = True
         window.show()
         window.restore()
         _round_corners(window)
@@ -391,7 +397,7 @@ def run(in_tray: bool = False) -> None:
     def on_closing():
         # Alt+F4 also honors "minimize to tray on close"; "Quit" in the tray does not.
         if not api._quitting and config.read_preferences()["close_to_tray"]:
-            window.hide()
+            api.minimize()
             return False
         return True
 
@@ -405,12 +411,17 @@ def run(in_tray: bool = False) -> None:
 
     api._open_full = open_full
 
+    def refresh_window() -> None:
+        # in the tray the window rereads everything when it comes back (onRestore)
+        if api._window_visible:
+            window.evaluate_js("window.refreshAll && refreshAll()")
+
     tray = Tray(
         api,
         on_open=show,
         on_click=panel.toggle,
         on_quit=api.quit,
-        on_change=lambda: window.evaluate_js("window.refreshAll && refreshAll()"),
+        on_change=refresh_window,
     )
     api._on_change = tray.refresh_menu
 
@@ -419,6 +430,8 @@ def run(in_tray: bool = False) -> None:
     _serve_event(_QUIT_EVENT, api.quit, "quit to update")
     window.events.shown += lambda: _round_corners(window)
     window.events.loaded += lambda: log.info("Interface loaded")
+    # started in the tray: the page loads and goes straight to sleep until the window is shown
+    window.events.loaded += lambda: None if api._window_visible else webview2.sleep(window)
     window.events.restored += lambda: window.evaluate_js("window.onRestore && onRestore()")
     window.events.closed += tray.stop
     window.events.closed += panel.destroy  # without this webview.start never returns

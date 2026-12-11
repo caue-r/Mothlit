@@ -37,9 +37,16 @@ async function read(which) {
   showStatus(`Updated at ${clock()}`, "subtle");
 }
 
+// A refresh asked while another is on its way (show + restored, F5 twice) joins it instead of
+// going to the network again. Rereads after a command always go out fresh (read).
+const refreshing = { ac: null, light: null };
+function refresh(which) {
+  return refreshing[which] || (refreshing[which] = read(which).finally(() => { refreshing[which] = null; }));
+}
+
 function refreshAll() {
-  read("ac");
-  read("light");
+  refresh("ac");
+  refresh("light");
 }
 
 function touched(which) {
@@ -109,6 +116,7 @@ function showPage(pages, index) {
     p.classList.toggle("active", j === index);
     p.classList.toggle("before", j < index);  // pages to the left leave to the left
   });
+  updateAirflow();
 }
 
 // ---------------------------------------------------------------- air conditioner
@@ -127,10 +135,30 @@ function buildAirflow() {
     const t = i / (n - 1);
     const x = 62 + t * 176;
     const spread = (t - 0.5) * 80;
+    // each stream starts 0.13 s ahead of the previous one (the flow moves 36 units in 1.4 s)
     html += `<path d="M${x} 80 C ${x + spread * 0.15} 105, ${x + spread * 0.6} 135, ${x + spread} 166"
-              style="animation-delay:${(-i * 0.13).toFixed(2)}s"/>`;
+              style="--phase:${(i * 0.13 / 1.4 * 36).toFixed(2)}"/>`;
   }
   $("#ac-airflow").innerHTML = html;
+}
+
+// Airflow: the dashes advance 36 units every 1.4 s. Each step repaints the drawing, so it is driven
+// here at 30 steps/s (under 1 px each, still fluid) instead of a CSS animation, which repaints on
+// every screen refresh (60-165 times/s), and only while it can be seen (AC on, climate page).
+// It stops only after its fade-out (900 ms) or the page's (380 ms), so nothing visibly freezes.
+const FLOW_STEP_MS = 1000 / 30;
+let flowTicker = null, flowStopTimer;
+function updateAirflow() {
+  const visible = ac.card.classList.contains("on") && $("#pg-climate").classList.contains("active");
+  clearTimeout(flowStopTimer);
+  if (visible && !flowTicker) {
+    const airflow = $("#ac-airflow");
+    flowTicker = setInterval(() => {
+      airflow.style.setProperty("--flow", ((performance.now() / 1400 * 36) % 36).toFixed(2));
+    }, FLOW_STEP_MS);
+  } else if (!visible && flowTicker) {
+    flowStopTimer = setTimeout(() => { clearInterval(flowTicker); flowTicker = null; }, 950);
+  }
 }
 
 const fmt = v => (Number.isInteger(v) ? String(v) : v.toFixed(1));
@@ -150,6 +178,7 @@ function applyAc(d) {
   ac.card.classList.toggle("on", d.on);
   ac.card.classList.toggle("off", !d.on);
   $("#ac-power").classList.toggle("on", d.on);
+  updateAirflow();
 
   const [min, max, step] = d.range;
   ac.step = step || 1;
@@ -244,6 +273,7 @@ function initAc() {
     ac.card.classList.toggle("on", on);
     ac.card.classList.toggle("off", !on);
     $("#ac-power").classList.toggle("on", on);
+    updateAirflow();
     setStateText("ac", on ? "Turning on…" : "Turning off…");
     command("ac", "ac_power", [on], on ? "Air conditioner on" : "Air conditioner off");
   });
@@ -568,5 +598,6 @@ document.addEventListener("DOMContentLoaded", () => {
   requestAnimationFrame(() => app.classList.add("visible"));
   showStatus("Connecting…", "subtle");
   refreshAll();
-  setInterval(() => { if (busy === 0) refreshAll(); }, REFRESH_EVERY_MS);
+  // in the tray (hidden page) there is no polling: onRestore rereads everything when it comes back
+  setInterval(() => { if (busy === 0 && !document.hidden) refreshAll(); }, REFRESH_EVERY_MS);
 });

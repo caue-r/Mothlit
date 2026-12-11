@@ -13,6 +13,8 @@ from pathlib import Path
 
 import webview
 
+from . import webview2
+
 log = logging.getLogger(__name__)
 
 WEB = Path(__file__).resolve().parent / "web"
@@ -70,6 +72,8 @@ class QuickPanel:
         self.visible = False
         self._hidden_at = 0.0
         self._native_ready = False
+        # created hidden: it sleeps from the start until the first click on the tray icon
+        self.window.events.loaded += lambda: None if self.visible else webview2.sleep(self.window)
 
     # --- open / close ---
 
@@ -81,6 +85,7 @@ class QuickPanel:
             self.show()
 
     def show(self) -> None:
+        webview2.wake(self.window)
         self._hide_from_taskbar()
         self.window.show()
         self.visible = True
@@ -98,6 +103,7 @@ class QuickPanel:
         self.visible = False
         self._hidden_at = time.monotonic()
         self.window.hide()
+        webview2.sleep(self.window)
 
     def destroy(self) -> None:
         """Closes the panel together with the app (otherwise webview.start never returns).
