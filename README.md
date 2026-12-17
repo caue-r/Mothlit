@@ -1,9 +1,17 @@
 # Mothlit
 
-Personal desktop app to control from the PC, without going through Alexa:
+Personal desktop app to control from the PC:
 
 - **Ekaza lamp** (Tuya / Smart Life platform): **local** control over the LAN with [tinytuya](https://github.com/jasonacox/tinytuya).
-- **Samsung air conditioner**: [SmartThings REST API](https://developer.smartthings.com/docs/api/public).
+- **Samsung air conditioner**: through **Alexa** (recommended) or the [SmartThings REST API](https://developer.smartthings.com/docs/api/public).
+
+## Problems we had to solve
+
+In December 2026 Samsung put the SmartThings API behind a paid plan (HTTP 402, *"This account has exceeded its API quota"*) — a plan it **does not even sell in Brazil**. So: an air conditioner I bought, on my own Wi-Fi, in my own bedroom, and the only way to turn it on from my own PC is to pay a subscription that doesn't exist where I live. Local control? Closed in the firmware. Infrared? Not my problem to buy hardware to talk to hardware I already own.
+
+Samsung, go fuck yourself.
+
+Mothlit now asks Alexa nicely instead, and Alexa asks SmartThings for free. Auto mode, which Alexa can't set, comes back through a SmartThings scene. Checkmate.
 
 ## Installation
 
@@ -23,7 +31,7 @@ uv run python -m mothlit setup
 Setup saves:
 
 - what is not sensitive (IDs, IP, protocol version) in `%APPDATA%\Mothlit\.env` (template in `.env.example`);
-- the secrets (the lamp's `local_key` and the SmartThings token) in the Windows **keyring** (Credential Manager › Windows Credentials › `mothlit`).
+- the secrets (the lamp's `local_key`, the Alexa sign-in and the SmartThings token) in the Windows **keyring** (Credential Manager › Windows Credentials › `mothlit`).
 
 ### Lamp (Tuya)
 
@@ -41,11 +49,29 @@ In setup, choose:
 > The `local_key` changes if you pair the lamp again in the app. If that happens, run setup again.
 > Reserve the lamp's IP on the router (static DHCP).
 
-### Air conditioner (SmartThings)
+### Air conditioner
+
+Setup asks how Mothlit will reach the air conditioner: **through Alexa** (recommended) or **through the SmartThings API** (needs a paid plan since December 2026, see above).
+
+#### Through Alexa (recommended)
+
+Requirement: the AC shows up in the Alexa app (SmartThings skill linked).
+
+1. In setup, choose **Through Alexa**. It opens the Amazon login page; sign in with the account that has Alexa.
+2. When the login finishes, the page looks empty or shows an error: that is expected. Copy the **full address** from the browser bar (it starts with `https://www.amazon.com/ap/maplanding`) and paste it into setup.
+3. Choose the air conditioner. The sign-in (a refresh token) goes to the keyring; the AC id goes to the `.env` (`ALEXA_AC_ID`).
+
+Alexa offers power, temperature, mode (cool, dry, fan) and fan speed. Swing and the extra modes (sleep, quiet…) are not available.
+
+**Auto mode:** Alexa can't set it, but it reports it. To get it back, create a **manual routine** in the SmartThings app (*Create routine* › start manually › AC: **On** + mode **Auto**) with "auto" in the name, e.g. `Ar auto`, then run *Discover devices* in the Alexa app. The routine shows up in Alexa as a scene; Mothlit finds it and adds **Auto** to the mode options.
+
+> This uses the unofficial API of the Alexa website (the same as [alexa-remote](https://github.com/Apollon77/alexa-remote)), so Amazon can change it without notice. Reads usually take ~1 s, sometimes 10–15 s when Alexa asks the device itself.
+
+#### Through the SmartThings API
 
 Setup asks how Mothlit will access SmartThings:
 
-#### 1. OAuth (recommended: authorize once and it renews itself)
+##### 1. OAuth (authorize once and it renews itself)
 
 The access token lasts about 24 h and is **renewed automatically** with the refresh token, which lasts 30 days and changes on every renewal. As long as Mothlit runs at least once every 30 days, you do not need to do anything else (with "Launch at Windows startup" on, that is practically guaranteed).
 
@@ -66,7 +92,7 @@ Details:
 - Mothlit tries `https://api.smartthings.com/oauth/token` and, if it does not exist, `.../v1/oauth/token` (the new docs and the community mention different addresses).
 - If the authorization expires (more than 30 days without running, or revoked), the app tells you and you just run setup again.
 
-#### 2. Personal access token (PAT)
+##### 2. Personal access token (PAT)
 
 1. Go to <https://account.smartthings.com/tokens> and create a token with the **Devices** permissions: *List*, *See* and *Control* (`r:devices:*`, `x:devices:*`).
 2. In setup, choose **Personal access token** and paste the token.
@@ -134,10 +160,10 @@ mothlit/
   devices/
     base.py              Device protocol + DeviceError
     lamp.py              tinytuya.BulbDevice (detects type and features from the DPS)
+    alexa.py             Amazon sign-in (PKCE) + Alexa smart home API (state, control, scenes)
     smartthings.py       httpx client + authentication (AuthPAT, AuthOAuth)
-    air_conditioner.py   capabilities switch, thermostatCoolingSetpoint,
-                         airConditionerMode, airConditionerFanMode, temperatureMeasurement,
-                         fanOscillationMode, custom.airConditionerOptionalMode
+    air_conditioner.py   AirConditioner (SmartThings capabilities) and AlexaAirConditioner
+                         (same state for the UI; auto mode through a scene)
   tray.py                tray icon (pystray) with quick actions
   startup.py             launch at Windows startup (user Run registry key)
   ui/
