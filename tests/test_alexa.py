@@ -32,6 +32,10 @@ ENDPOINTS = {"data": {"endpoints": {"items": [
      "legacyAppliance": {"applianceId": "SKILL_lamp", "capabilities": []}},
     {"friendlyName": "Ar condicionado Bedroom", "displayCategories": {"primary": {"value": "AIR_CONDITIONER"}},
      "legacyAppliance": {"applianceId": AC_ID, "capabilities": CAPABILITIES}},
+    {"friendlyName": "Ar Automático", "displayCategories": {"primary": {"value": "SCENE_TRIGGER"}},
+     "legacyAppliance": {"applianceId": "SCENE_auto", "capabilities": [{"interfaceName": "Alexa.SceneController"}]}},
+    {"friendlyName": "Boa noite", "displayCategories": {"primary": {"value": "SCENE_TRIGGER"}},
+     "legacyAppliance": {"applianceId": "SCENE_night", "capabilities": [{"interfaceName": "Alexa.SceneController"}]}},
 ]}}}
 STATES = [
     {"namespace": "Alexa.PowerController", "name": "powerState", "value": "ON"},
@@ -87,7 +91,7 @@ def ac(amazon: Amazon) -> AlexaAirConditioner:
 def test_reads_state_with_smartthings_names():
     s = ac(Amazon()).state()
     assert (s.on, s.target_temp, s.room_temp) == (True, 24.0, 27.0)
-    assert (s.mode, s.modes) == ("cool", ["cool", "dry", "wind"])
+    assert (s.mode, s.modes) == ("cool", ["auto", "cool", "dry", "wind"])  # auto comes from the scene
     assert (s.fan, s.fans) == ("auto", ["auto", "low", "high"])
     assert s.target_range == (16.0, 30.0, 1.0)
     assert s.label == "Ar condicionado Bedroom"
@@ -123,11 +127,30 @@ def test_commands_build_the_control_parameters():
     assert all(b["controlRequests"][0]["entityId"] == AC_ID for b in amazon.bodies())
 
 
+def test_auto_mode_activates_the_scene():
+    amazon = Amazon()
+    ac(amazon).set_mode("auto")
+    [body] = amazon.bodies()
+    assert body["controlRequests"][0]["entityId"] == "SCENE_auto"
+    assert body["controlRequests"][0]["parameters"] == {"action": "sceneActivate"}
+
+
+def test_without_a_scene_there_is_no_auto_mode(monkeypatch):
+    items = ENDPOINTS["data"]["endpoints"]["items"]
+    monkeypatch.setitem(ENDPOINTS["data"]["endpoints"], "items", [i for i in items if i["legacyAppliance"]["applianceId"] != "SCENE_auto"])
+    amazon = Amazon()
+    device = ac(amazon)
+    assert device.state().modes == ["cool", "dry", "wind"]
+    with pytest.raises(DeviceError, match="not available through Alexa"):
+        device.set_mode("auto")
+    assert amazon.bodies() == []
+
+
 def test_values_alexa_does_not_offer_are_refused_locally():
     amazon = Amazon()
     device = ac(amazon)
     with pytest.raises(DeviceError, match="not available through Alexa"):
-        device.set_mode("auto")
+        device.set_mode("heat")
     with pytest.raises(DeviceError, match="Swing"):
         device.set_oscillation("all")
     with pytest.raises(DeviceError, match="Extra modes"):

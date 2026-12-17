@@ -489,7 +489,7 @@ function showSettings(d) {
   const st = d.smartthings || {};
   let access;
   if (st.kind === "alexa") {
-    access = "Through Alexa<small>The air conditioner is controlled through your Amazon account (the SmartThings API is now paid). Alexa offers power, temperature, mode and fan; there is no auto mode, swing or extra modes.</small>";
+    access = "Through Alexa<small>The air conditioner is controlled through your Amazon account (the SmartThings API is now paid). Alexa offers power, temperature, mode and fan; auto mode works through a SmartThings manual routine named like “Ar auto”. Swing and extra modes are not available.</small>";
   } else if (st.kind === "oauth") {
     const validUntil = st.expiresAt
       ? new Date(st.expiresAt * 1000).toLocaleString("en-US", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })

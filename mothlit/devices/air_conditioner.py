@@ -1,6 +1,8 @@
 """Samsung air conditioner adapters: via the SmartThings API or via Alexa."""
 
+import re
 import threading
+import unicodedata
 from dataclasses import dataclass, field
 
 from .alexa import AlexaClient
@@ -148,6 +150,9 @@ class AlexaAirConditioner:
 
     Alexa offers fewer controls than SmartThings: power, setpoint, mode (no auto) and fan speed.
     Its values ("ACMode.cool", "FanMode.auto") become the SmartThings names the UI knows ("cool", "auto").
+
+    Auto mode comes back through a scene: a manual routine in the SmartThings app that turns the AC on in
+    auto (e.g. "Ar auto") shows up in Alexa as a scene, and choosing "auto" activates it.
     """
 
     name = "Air conditioner"
@@ -159,6 +164,7 @@ class AlexaAirConditioner:
         self.label = ""
         # instance of each Alexa.ModeController ("AC.ACMode") -> values without the prefix (["cool", ...])
         self._modes: dict[str, tuple[str, list[str]]] | None = None
+        self._scenes: dict[str, str] = {}  # mode -> applianceId of the Alexa scene that sets it
         self._lock = threading.Lock()
 
     def capabilities(self) -> set[str]:
@@ -188,7 +194,11 @@ class AlexaAirConditioner:
         return value
 
     def set_mode(self, mode: str) -> None:
-        self._set_mode_value("mode", mode)
+        self._mode_controllers()
+        if mode in self._scenes:
+            self._client.control(self._scenes[mode], {"action": "sceneActivate"})
+        else:
+            self._set_mode_value("mode", mode)
 
     def set_fan(self, speed: str) -> None:
         self._set_mode_value("fan", speed)
@@ -212,6 +222,7 @@ class AlexaAirConditioner:
             return _without_prefix(values.get(("mode", instance))), options
 
         mode, modes = mode_of("mode")
+        modes = [m for m in self._scenes if m not in modes] + modes
         fan, fans = mode_of("fan")
         return AcState(
             on=values.get(("powerState", None)) == "ON",
@@ -232,7 +243,8 @@ class AlexaAirConditioner:
         """Reads once which modes and fan speeds Alexa offers for this device."""
         with self._lock:
             if self._modes is None:
-                device = next((d for d in self._client.endpoints() if d["appliance_id"] == self._id), None)
+                endpoints = self._client.endpoints()
+                device = next((d for d in endpoints if d["appliance_id"] == self._id), None)
                 if device is None:
                     raise DeviceError("Alexa no longer lists this air conditioner. Run setup again.")
                 self.label = device["name"]
@@ -244,6 +256,7 @@ class AlexaAirConditioner:
                     kind = {"ACMode": "mode", "FanMode": "fan"}.get(supported[0].split(".")[0] if supported else "")
                     if kind:
                         self._modes[kind] = (cap.get("instance"), [_without_prefix(v) for v in supported])
+                self._scenes = _mode_scenes(endpoints)
             return self._modes
 
     def _set_mode_value(self, kind: str, value: str) -> None:
@@ -252,6 +265,27 @@ class AlexaAirConditioner:
             raise DeviceError(f"'{value}' is not available through Alexa.")
         prefix = instance.split(".")[-1]  # "AC.ACMode" -> "ACMode"
         self._client.control(self._id, {"action": "setModeValue", "instance": instance, "mode": f"{prefix}.{value}"})
+
+
+# Words in a scene name that say which mode it sets ("Ar auto", "Ar-condicionado automático")
+SCENE_MODE_WORDS = {"auto": ("auto", "automatico")}
+
+
+def _mode_scenes(endpoints: list[dict]) -> dict[str, str]:
+    scenes = {}
+    for d in endpoints:
+        if d["category"] != "SCENE_TRIGGER" or not d["appliance_id"]:
+            continue
+        words = set(re.split(r"[^a-z0-9]+", _plain(d["name"])))
+        for mode, keywords in SCENE_MODE_WORDS.items():
+            if mode not in scenes and words & set(keywords):
+                scenes[mode] = d["appliance_id"]
+    return scenes
+
+
+def _plain(text: str) -> str:
+    """ "Automático" -> "automatico" """
+    return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
 
 
 def _without_prefix(value) -> str | None:
