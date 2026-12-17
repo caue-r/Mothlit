@@ -26,6 +26,7 @@ from ..devices import (
     DeviceError,
     Lamp,
     LampState,
+    alexa_configured,
     create_ac,
     create_lamp,
     create_smartthings_auth,
@@ -169,13 +170,14 @@ class Api:
     def settings(self):
         cfg = config.load()
         auth = create_smartthings_auth()
+        kind = "alexa" if alexa_configured(cfg) else getattr(auth, "kind", None)
         return {"ok": True, "data": {
             "lampIp": cfg.lamp_ip or "–",
             "lampVersion": cfg.lamp_version,
-            "acId": cfg.ac_device_id or "–",
+            "acId": (cfg.alexa_ac_id if kind == "alexa" else cfg.ac_device_id) or "–",
             "env": str(config.env_path()),
             "smartthings": {
-                "kind": getattr(auth, "kind", None),
+                "kind": kind,
                 "expiresAt": getattr(auth, "expires_at", None),  # OAuth only (epoch in seconds)
             },
         }}
@@ -374,7 +376,7 @@ def run(in_tray: bool = False) -> None:
              getattr(sys, "frozen", False), in_tray, type(keyring.get_keyring()).__name__)
     api = Api.from_config()
     log.info("Lamp: %s | AC: %s (%s)", "ok" if api._lamp else api._lamp_error,
-             "ok" if api._ac else api._ac_error, getattr(create_smartthings_auth(), "kind", None))
+             "ok" if api._ac else api._ac_error, "alexa" if alexa_configured() else getattr(create_smartthings_auth(), "kind", None))
     window = webview.create_window(
         TITLE, url=str(WEB / "index.html"), js_api=api, width=WIDTH, height=HEIGHT,
         resizable=False, frameless=True, easy_drag=False, background_color=BACKGROUND, hidden=in_tray,

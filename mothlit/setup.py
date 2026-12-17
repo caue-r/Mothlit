@@ -9,6 +9,7 @@ import tinytuya
 
 from . import config
 from .devices import DeviceError, save_oauth_credentials
+from .devices import alexa
 from .devices.smartthings import (
     DEFAULT_REDIRECT,
     AuthOAuth,
@@ -30,7 +31,7 @@ def run() -> None:
 
     if _yes("Configure the lamp (Tuya)?"):
         _setup_lamp()
-    if _yes("Configure the air conditioner (SmartThings)?"):
+    if _yes("Configure the air conditioner?"):
         _setup_ac()
     print("\nDone. Test with: uv run python -m mothlit test-lamp  |  uv run python -m mothlit test-ac")
 
@@ -99,6 +100,59 @@ def _lamp_manual():
 
 def _setup_ac() -> None:
     print(
+        "\nHow will Mothlit reach the air conditioner?\n"
+        "  1) Through Alexa (recommended): needs the SmartThings skill linked in the Alexa app\n"
+        "  2) SmartThings API: needs a paid SmartThings plan since December 2026"
+    )
+    if (input("Option [1/2] (1): ").strip() or "1") == "1":
+        _setup_ac_alexa()
+    else:
+        _setup_ac_smartthings()
+
+
+def _setup_ac_alexa() -> None:
+    login = alexa.login_url()
+    print(
+        "\nSign in to your Amazon account (the one with Alexa). I will try to open the page for you:\n"
+        f"\n  {login.url}\n\n"
+        "After signing in, the page looks empty or shows an error: that is expected.\n"
+        "Copy the full ADDRESS from the browser bar (it starts with https://www.amazon.com/ap/maplanding)."
+    )
+    webbrowser.open(login.url)
+    for _ in range(3):
+        try:
+            code = alexa.extract_authorization_code(input("\nAddress: "))
+            token = alexa.register(code, login)
+            break
+        except ValueError as e:
+            print(f"Could not understand: {e}")
+        except DeviceError as e:
+            print(f"Error: {e}")
+            return
+    else:
+        return
+
+    marketplace = input(f"Amazon store of the account ({alexa.DEFAULT_MARKETPLACE}): ").strip() or alexa.DEFAULT_MARKETPLACE
+    client = alexa.AlexaClient(token, marketplace)
+    try:
+        devices = [d for d in client.endpoints() if d["appliance_id"]]
+    except DeviceError as e:
+        print(f"Error: {e}")
+        return
+    finally:
+        client.close()
+    candidates = [d for d in devices if d["category"] == "AIR_CONDITIONER"] or devices
+    if not candidates:
+        print("Alexa has no smart home devices. Link the SmartThings skill in the Alexa app and try again.")
+        return
+    chosen = _choose(candidates, lambda d: f"{d['name']}  [{d['category']}]")
+    config.save_secret(config.SECRET_ALEXA_TOKEN, token)
+    config.save_env({"ALEXA_AC_ID": chosen["appliance_id"], "ALEXA_MARKETPLACE": marketplace})
+    print(f"Air conditioner saved: {chosen['name']} (through Alexa).")
+
+
+def _setup_ac_smartthings() -> None:
+    print(
         "\nHow will Mothlit access SmartThings?\n"
         "  1) OAuth (recommended): you authorize once and access renews itself\n"
         "     (Mothlit just needs to run at least once every 30 days)\n"
@@ -126,7 +180,7 @@ def _setup_ac() -> None:
         print("No devices in the account.")
         return
     chosen = _choose(candidates, lambda d: f"{d.get('label') or d.get('name')}  [{d['deviceId']}]")
-    config.save_env({"SMARTTHINGS_DEVICE_ID": chosen["deviceId"]})
+    config.save_env({"SMARTTHINGS_DEVICE_ID": chosen["deviceId"], "ALEXA_AC_ID": ""})  # SmartThings chosen
     print(f"Air conditioner saved: {chosen.get('label')}.")
 
 

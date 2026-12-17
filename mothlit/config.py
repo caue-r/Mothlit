@@ -22,6 +22,7 @@ KEYRING_SERVICE = "mothlit"
 # Keyring entry names
 SECRET_LAMP_KEY = "lamp_local_key"
 SECRET_SMARTTHINGS_PAT = "smartthings_pat"
+SECRET_ALEXA_TOKEN = "alexa_refresh_token"
 
 log = logging.getLogger(__name__)
 
@@ -46,6 +47,8 @@ class Config:
     lamp_version: float
     ac_device_id: str
     lamp_name: str = "Lamp"
+    alexa_ac_id: str = ""  # applianceId of the air conditioner in Alexa's smart home
+    alexa_marketplace: str = "amazon.com.br"
 
 
 def load() -> Config:
@@ -62,6 +65,8 @@ def load() -> Config:
         lamp_version=version,
         ac_device_id=os.environ.get("SMARTTHINGS_DEVICE_ID", ""),
         lamp_name=os.environ.get("LAMP_NAME") or "Lamp",
+        alexa_ac_id=os.environ.get("ALEXA_AC_ID", ""),
+        alexa_marketplace=os.environ.get("ALEXA_MARKETPLACE") or "amazon.com.br",
     )
 
 

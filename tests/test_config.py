@@ -10,7 +10,7 @@ from mothlit.devices import create_ac, create_lamp
 def environment(tmp_path, monkeypatch):
     monkeypatch.setenv("APPDATA", str(tmp_path))
     monkeypatch.chdir(tmp_path)
-    for var in ("LAMP_ID", "LAMP_IP", "LAMP_VERSION", "SMARTTHINGS_DEVICE_ID"):
+    for var in ("LAMP_ID", "LAMP_IP", "LAMP_VERSION", "SMARTTHINGS_DEVICE_ID", "ALEXA_AC_ID", "ALEXA_MARKETPLACE"):
         monkeypatch.delenv(var, raising=False)
     vault = {}
     monkeypatch.setattr(config.keyring, "get_password", lambda s, n: vault.get((s, n)))
@@ -80,6 +80,18 @@ def test_factories_require_setup(environment):
         create_lamp()
     with pytest.raises(config.ConfigError, match="setup"):
         create_ac()
+
+
+def test_ac_factory_prefers_alexa(environment):
+    from mothlit.devices import AirConditioner, AlexaAirConditioner
+
+    config.save_secret(config.SECRET_SMARTTHINGS_PAT, "pat")
+    smartthings = config.Config("", "", 3.3, "ac-1")
+    assert isinstance(create_ac(smartthings), AirConditioner)
+    both = config.Config("", "", 3.3, "ac-1", alexa_ac_id="SKILL_x")
+    assert isinstance(create_ac(both), AirConditioner)  # no Alexa sign-in saved yet
+    config.save_secret(config.SECRET_ALEXA_TOKEN, "Atnr|tok")
+    assert isinstance(create_ac(both), AlexaAirConditioner)
 
 
 def test_lamp_factory_uses_env_and_keyring(environment):

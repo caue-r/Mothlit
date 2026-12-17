@@ -5,7 +5,7 @@
 
 const NAMES = {
   mode: MODE_NAMES,
-  fan: { auto: "Auto", low: "Low", medium: "Medium", high: "High", turbo: "Turbo" },
+  fan: { auto: "Auto", low: "Low", medium: "Medium", high: "High", turbo: "Turbo", windFree: "WindFree" },
   optional: { off: "Off", sleep: "Sleep", quiet: "Quiet", speed: "Speed", windFree: "WindFree",
     windFreeSleep: "WindFree sleep", energySaving: "Eco", smart: "Smart", comfort: "Comfort" },
   oscillation: { fixed: "Fixed", vertical: "Vertical", horizontal: "Horizontal", all: "All", off: "Off", swing: "Swing" },
@@ -488,7 +488,9 @@ function showSettings(d) {
 
   const st = d.smartthings || {};
   let access;
-  if (st.kind === "oauth") {
+  if (st.kind === "alexa") {
+    access = "Through Alexa<small>The air conditioner is controlled through your Amazon account (the SmartThings API is now paid). Alexa offers power, temperature, mode and fan; there is no auto mode, swing or extra modes.</small>";
+  } else if (st.kind === "oauth") {
     const validUntil = st.expiresAt
       ? new Date(st.expiresAt * 1000).toLocaleString("en-US", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
       : "–";

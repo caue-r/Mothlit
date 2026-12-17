@@ -1,8 +1,9 @@
-"""Samsung air conditioner adapter via the SmartThings API."""
+"""Samsung air conditioner adapters: via the SmartThings API or via Alexa."""
 
 import threading
 from dataclasses import dataclass, field
 
+from .alexa import AlexaClient
 from .base import DeviceError
 from .smartthings import SmartThingsClient
 
@@ -140,6 +141,130 @@ class AirConditioner:
             if capability not in self.capabilities():
                 raise DeviceError(f"The air conditioner does not support '{capability}'.")
             self._client.execute(self._id, capability, command, arguments, self._component)
+
+
+class AlexaAirConditioner:
+    """The same air conditioner reached through Alexa's SmartThings integration.
+
+    Alexa offers fewer controls than SmartThings: power, setpoint, mode (no auto) and fan speed.
+    Its values ("ACMode.cool", "FanMode.auto") become the SmartThings names the UI knows ("cool", "auto").
+    """
+
+    name = "Air conditioner"
+    kind = "alexa"
+
+    def __init__(self, client: AlexaClient, appliance_id: str):
+        self._client = client
+        self._id = appliance_id
+        self.label = ""
+        # instance of each Alexa.ModeController ("AC.ACMode") -> values without the prefix (["cool", ...])
+        self._modes: dict[str, tuple[str, list[str]]] | None = None
+        self._lock = threading.Lock()
+
+    def capabilities(self) -> set[str]:
+        """The SmartThings names of what Alexa offers, so both adapters describe themselves alike."""
+        capabilities = {CAP_SWITCH, CAP_SETPOINT, CAP_TEMPERATURE}
+        controllers = self._mode_controllers()
+        if "mode" in controllers:
+            capabilities.add(CAP_MODE)
+        if "fan" in controllers:
+            capabilities.add(CAP_FAN)
+        return capabilities
+
+    # --- commands ---
+
+    def turn_on(self) -> None:
+        self._client.control(self._id, {"action": "turnOn"})
+
+    def turn_off(self) -> None:
+        self._client.control(self._id, {"action": "turnOff"})
+
+    def set_temperature(self, value: float) -> float:
+        minimum, maximum, _ = DEFAULT_RANGE
+        value = max(minimum, min(maximum, value))
+        self._client.control(self._id, {"action": "setTargetTemperature",
+                                        "targetTemperature.value": int(value) if value == int(value) else value,
+                                        "targetTemperature.scale": "celsius"})
+        return value
+
+    def set_mode(self, mode: str) -> None:
+        self._set_mode_value("mode", mode)
+
+    def set_fan(self, speed: str) -> None:
+        self._set_mode_value("fan", speed)
+
+    def set_oscillation(self, mode: str) -> None:
+        raise DeviceError("Swing is not available through Alexa.")
+
+    def set_optional_mode(self, mode: str) -> None:
+        raise DeviceError("Extra modes are not available through Alexa.")
+
+    # --- reading ---
+
+    def state(self) -> AcState:
+        controllers = self._mode_controllers()
+        values: dict[tuple[str, str | None], object] = {}
+        for s in self._client.state(self._id):
+            values[(s.get("name"), s.get("instance"))] = s.get("value")
+
+        def mode_of(kind):
+            instance, options = controllers.get(kind, (None, []))
+            return _without_prefix(values.get(("mode", instance))), options
+
+        mode, modes = mode_of("mode")
+        fan, fans = mode_of("fan")
+        return AcState(
+            on=values.get(("powerState", None)) == "ON",
+            target_temp=_celsius(values.get(("targetSetpoint", None))),
+            target_range=DEFAULT_RANGE,
+            room_temp=_celsius(values.get(("temperature", None))),
+            mode=mode,
+            modes=modes,
+            fan=fan,
+            fans=fans,
+            capabilities=self.capabilities(),
+            label=self.label,
+        )
+
+    # --- internals ---
+
+    def _mode_controllers(self) -> dict[str, tuple[str, list[str]]]:
+        """Reads once which modes and fan speeds Alexa offers for this device."""
+        with self._lock:
+            if self._modes is None:
+                device = next((d for d in self._client.endpoints() if d["appliance_id"] == self._id), None)
+                if device is None:
+                    raise DeviceError("Alexa no longer lists this air conditioner. Run setup again.")
+                self.label = device["name"]
+                self._modes = {}
+                for cap in device["capabilities"]:
+                    if cap.get("interfaceName") != "Alexa.ModeController":
+                        continue
+                    supported = [m.get("value", "") for m in (cap.get("configuration") or {}).get("supportedModes") or []]
+                    kind = {"ACMode": "mode", "FanMode": "fan"}.get(supported[0].split(".")[0] if supported else "")
+                    if kind:
+                        self._modes[kind] = (cap.get("instance"), [_without_prefix(v) for v in supported])
+            return self._modes
+
+    def _set_mode_value(self, kind: str, value: str) -> None:
+        instance, options = self._mode_controllers().get(kind, (None, []))
+        if value not in options:
+            raise DeviceError(f"'{value}' is not available through Alexa.")
+        prefix = instance.split(".")[-1]  # "AC.ACMode" -> "ACMode"
+        self._client.control(self._id, {"action": "setModeValue", "instance": instance, "mode": f"{prefix}.{value}"})
+
+
+def _without_prefix(value) -> str | None:
+    """ "ACMode.cool" -> "cool" """
+    return value.split(".", 1)[-1] if isinstance(value, str) else None
+
+
+def _celsius(value) -> float | None:
+    """Alexa sends temperatures as {"value": 24, "scale": "CELSIUS"}."""
+    if isinstance(value, dict) and isinstance(value.get("value"), (int, float)):
+        number = float(value["value"])
+        return (number - 32) * 5 / 9 if value.get("scale") == "FAHRENHEIT" else number
+    return None
 
 
 def _number(value) -> float | None:
